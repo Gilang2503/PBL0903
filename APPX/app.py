@@ -9,11 +9,30 @@ app = Bottle()
 # ==========================
 @app.get('/')
 def masukkeindeks():
-    datas_dba = requests.get("http://localhost:5051/cars")
-    rows_dba = json.loads(datas_dba.text)
+    # Ambil data dari masing-masing microservice
+    datas_ms1 = requests.get("http://localhost:5051/cars").json()
+    datas_ms2 = requests.get("http://localhost:5052/cars").json()
+    datas_ms3 = requests.get("http://localhost:5053/cars").json()
 
-    datas_dbb = requests.get("http://localhost:5053/cars")
-    rows_dbb = json.loads(datas_dbb.text)
+    # Gabungkan data DB-A: dari MS1, MS2, MS3 yang source-nya DB-A
+    rows_dba = []
+    for row in datas_ms1:
+        rows_dba.append(row)
+    for row in datas_ms2:
+        if row.get('source') == 'DB-A':
+            rows_dba.append(row)
+    for row in datas_ms3:
+        if row.get('source') == 'DB-A':
+            rows_dba.append(row)
+
+    # Gabungkan data DB-B: dari MS2, MS3 yang source-nya DB-B
+    rows_dbb = []
+    for row in datas_ms2:
+        if row.get('source') == 'DB-B':
+            rows_dbb.append(row)
+    for row in datas_ms3:
+        if row.get('source') == 'DB-B':
+            rows_dbb.append(row)
 
     return template('index', rows_dba=rows_dba, rows_dbb=rows_dbb)
 
@@ -30,13 +49,13 @@ def ms1():
 def ms2():
     datas = requests.get("http://localhost:5052/cars")
     rows = json.loads(datas.text)
-    return template('indexms', rows=rows, servermana='MS2', DB='DB-A')
+    return template('indexms', rows=rows, servermana='MS2', DB='DB-A+DB-B')
 
 @app.get('/ms3')
 def ms3():
     datas = requests.get("http://localhost:5053/cars")
     rows = json.loads(datas.text)
-    return template('indexms', rows=rows, servermana='MS3', DB='DB-B')
+    return template('indexms', rows=rows, servermana='MS3', DB='DB-B+DB-A')
 
 # ==========================
 # CREATE
@@ -86,14 +105,20 @@ def createcarsave_ms3():
 # ==========================
 @app.get('/readcar/<ms>')
 def readcar(ms):
-    if ms in ['MS1', 'MS2']:
+    if ms == 'MS1':
         datas = requests.get("http://localhost:5051/cars")
         rows = json.loads(datas.text)
         return template('readcar', rows=rows, servermana=ms, DB='DB-A')
 
-    datas = requests.get("http://localhost:5053/cars")
-    rows = json.loads(datas.text)
-    return template('readcar', rows=rows, servermana=ms, DB='DB-B')
+    elif ms == 'MS2':
+        datas = requests.get("http://localhost:5052/cars")
+        rows = json.loads(datas.text)
+        return template('readcar', rows=rows, servermana=ms, DB='DB-A+DB-B')
+
+    elif ms == 'MS3':
+        datas = requests.get("http://localhost:5053/cars")
+        rows = json.loads(datas.text)
+        return template('readcar', rows=rows, servermana=ms, DB='DB-B+DB-A')
 
 # ==========================
 # UPDATE

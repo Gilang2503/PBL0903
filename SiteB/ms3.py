@@ -7,8 +7,8 @@ app = Bottle()
 # ==========================
 # DATABASES
 # ==========================
-dbB = SqliteDatabase('DB-B.db')
-dbA = SqliteDatabase('DB-A.db')
+dbB = SqliteDatabase('DB-B.db')              # karena DB‑B ada di folder SiteB
+dbA = SqliteDatabase('../SiteA/DB-A.db')    # akses DB‑A di SiteA
 
 class CarsB(Model):
     carname = TextField()
@@ -42,23 +42,21 @@ def masukkeindeks():
     return "MS3 Server Ready"
 
 # ==========================
-# READ (DB-B)
+# READ (DB-B only)
 # ==========================
 @app.get('/cars')
 def read_cars():
-    rows = CarsB.select()
     datas = []
-
-    for row in rows:
+    for row in CarsB.select():
         datas.append({
             'id': row.id,
             'carname': row.carname,
             'carbrand': row.carbrand,
             'carmodel': row.carmodel,
             'carprice': row.carprice,
-            'description': row.description
+            'description': row.description,
+            'source': 'DB-B'
         })
-
     response.content_type = 'application/json'
     return json.dumps(datas)
 
@@ -87,7 +85,8 @@ def create_car():
         description=data.get('description')
     )
 
-    return {"message": "Car saved to DB-B and DB-A"}
+    response.content_type = 'application/json'
+    return json.dumps({"message": "Car saved to DB-B and DB-A"})
 
 # ==========================
 # UPDATE (DB-B + DB-A)
@@ -106,19 +105,17 @@ def update_car():
         description=data.get("description")
     ).where(CarsB.id == car_id).execute()
 
-    # Update DB-A (jika ada)
-    try:
-        CarsA.update(
-            carname=data.get("carname"),
-            carbrand=data.get("carbrand"),
-            carmodel=data.get("carmodel"),
-            carprice=data.get("carprice"),
-            description=data.get("description")
-        ).where(CarsA.id == car_id).execute()
-    except:
-        pass
+    # Update DB-A
+    CarsA.update(
+        carname=data.get("carname"),
+        carbrand=data.get("carbrand"),
+        carmodel=data.get("carmodel"),
+        carprice=data.get("carprice"),
+        description=data.get("description")
+    ).where(CarsA.id == car_id).execute()
 
-    return {"message": "Car updated in DB-B and DB-A"}
+    response.content_type = 'application/json'
+    return json.dumps({"message": "Car updated in DB-B and DB-A"})
 
 # ==========================
 # DELETE (DB-B + DB-A)
@@ -131,31 +128,42 @@ def delete_car():
     # Hapus dari DB-B
     CarsB.delete().where(CarsB.id == car_id).execute()
 
-    # Hapus dari DB-A (jika ada)
-    try:
-        CarsA.delete().where(CarsA.id == car_id).execute()
-    except:
-        pass
+    # Hapus dari DB-A
+    CarsA.delete().where(CarsA.id == car_id).execute()
 
-    return {"message": "Car deleted from DB-B and DB-A"}
+    response.content_type = 'application/json'
+    return json.dumps({"message": "Car deleted from DB-B and DB-A"})
 
 # ==========================
-# SEARCH (DB-B)
+# SEARCH (DB-B + DB-A)
 # ==========================
 @app.get('/cars/search')
 def search_car():
     keyword = request.query.q or ""
-    rows = CarsB.select().where(CarsB.carname.contains(keyword))
-
     datas = []
-    for row in rows:
+
+    # Cari di DB-B
+    for row in CarsB.select().where(CarsB.carname.contains(keyword)):
         datas.append({
             'id': row.id,
             'carname': row.carname,
             'carbrand': row.carbrand,
             'carmodel': row.carmodel,
             'carprice': row.carprice,
-            'description': row.description
+            'description': row.description,
+            'source': 'DB-B'
+        })
+
+    # Cari di DB-A
+    for row in CarsA.select().where(CarsA.carname.contains(keyword)):
+        datas.append({
+            'id': row.id,
+            'carname': row.carname,
+            'carbrand': row.carbrand,
+            'carmodel': row.carmodel,
+            'carprice': row.carprice,
+            'description': row.description,
+            'source': 'DB-A'
         })
 
     response.content_type = 'application/json'
